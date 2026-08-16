@@ -13,8 +13,25 @@
 if (document.URL.startsWith('https://www.crunchyroll.com/')) {
 	(async () => {
     while (true) {
-      const anonymousUserMenu = await whenElementQuerySelectorAsync(document.body, '#user-menu-anonymous');
-      const loginLinkA = await whenElementQuerySelectorAsync(anonymousUserMenu, 'a[data-t=signin-link]');
+      const loginLinkA = await (async () => {
+        const abortController = new AbortController();
+        const promises = [async (signal) => {
+          // This UI is visible when viewing an episode (/watch) or series (/series).
+          const anonymousUserMenu = await whenElementQuerySelectorAsync(document.body, '#user-menu-anonymous', signal);
+          return await whenElementQuerySelectorAsync(anonymousUserMenu, 'a[data-t=signin-link]', signal);
+        }, async (signal) => {
+          // This UI is visible on the homepage.
+          const header = await whenElementQuerySelectorAsync(document.body, 'header', signal);
+          return await whenElementQuerySelectorAsync(header, '.cr-login-button', signal);
+        }].map(f => f(abortController.signal));
+        const winningPromise = await Promise.race(promises);
+        abortController.abort();
+        try {
+          await Promise.all(promises);
+        } catch {
+        }
+        return await winningPromise;
+      })();
       // Wait for the page to become visible before fixing the login status. This way,
       // background tabs don’t all try to log in.
       while (document.visibilityState !== 'visible') {
@@ -44,7 +61,13 @@ if (document.URL.startsWith('https://www.crunchyroll.com/')) {
       const stateParameter = new URL(loginLinkA.href).searchParams.get('state');
       // We do want to make sure the path matches because Crunchyroll will initially populate it with “/” which
       // will be incorrect if we are viewing a specific show page at the moment.
-      if (!stateParameter || new URL(document.URL).pathname !== stateParameter) {
+      //
+      // Note that for the home page, there will be a mismatch because the home page points to “/discover”. So
+      // ignore this check for the home page.
+      const documentPathname = new URL(document.URL).pathname;
+      // Note that the homepage is prefixed with a language and/or language+region code for non-English. For example, “/ko” or “/zh-tw”.
+      const isHomePage = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?$/.test(documentPathname);
+      if (!stateParameter || !(isHomePage || documentPathname === stateParameter)) {
         // Wait for the link element to change. Note that Crunchyroll might (or will) recreate the a element so we
         // are forced to do a document-level observation.
         await whenElementChangedAsync(document.body);
