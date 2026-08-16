@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name binki-crunchyroll-autologin
-// @version 1.0.0
+// @version 1.0.1
 // @homepageURL https://github.com/binki/binki-crunchyroll-autologin
 // @match https://www.crunchyroll.com/*
 // @match https://sso.crunchyroll.com/*
