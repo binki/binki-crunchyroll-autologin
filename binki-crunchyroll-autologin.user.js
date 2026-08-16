@@ -4,6 +4,7 @@
 // @homepageURL https://github.com/binki/binki-crunchyroll-autologin
 // @match https://www.crunchyroll.com/*
 // @match https://sso.crunchyroll.com/*
+// @require https://github.com/binki/binki-userscript-when-element-changed-async/raw/88cf57674ab8fcaa0e86bdf5209342ec7780739a/binki-userscript-when-element-changed-async.js
 // @require https://github.com/binki/binki-userscript-when-element-query-selector-async/raw/0a9c204bdc304a9e82f1c31d090fdfdf7b554930/binki-userscript-when-element-query-selector-async.js
 // @require https://github.com/binki/binki-userscript-when-event-dispatched-async/raw/73f7ac014fef5e8d940dea4b37cb111146f79a17/binki-userscript-when-event-dispatched-async.js
 // @require https://github.com/binki/binki-userscript-when-input-completed/raw/d11bfc5021cb99fd80d5a2d008ffd4c7eabaf554/binki-userscript-when-input-completed.js
@@ -35,6 +36,21 @@ if (document.URL.startsWith('https://www.crunchyroll.com/')) {
         return tokenResponse.ok;
       })();
       if (isLoggedIn) continue;
+      // Because things up to this point were asynchronous, it is possible that the element we are referencing
+      // was removed from the document in the meantime. Restart the checks if that was the case.
+      if (!document.contains(loginLinkA)) continue;
+      // Wait for the link to be populated with the current page as a redirect target. This appears to
+      // happen asynchronously, so it is possible to click the link too early. See #1.
+      const stateParameter = new URL(loginLinkA.href).searchParams.get('state');
+      // We do want to make sure the path matches because Crunchyroll will initially populate it with “/” which
+      // will be incorrect if we are viewing a specific show page at the moment.
+      if (!stateParameter || new URL(document.URL).pathname !== stateParameter) {
+        // Wait for the link element to change. Note that Crunchyroll might (or will) recreate the a element so we
+        // are forced to do a document-level observation.
+        await whenElementChangedAsync(document.body);
+        // Reevaluate all conditions.
+        continue;
+      }
       loginLinkA.click();
       // There will be cross-site navigation now to sso.crunchyroll.com.
       break;
