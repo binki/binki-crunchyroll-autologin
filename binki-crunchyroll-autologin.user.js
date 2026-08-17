@@ -53,12 +53,16 @@ if (document.URL.startsWith('https://www.crunchyroll.com/')) {
       // We do want to make sure the path matches because Crunchyroll will initially populate it with “/” which
       // will be incorrect if we are viewing a specific show page at the moment.
       //
+      // Note that the language code in the URI isn’t considered part of the state parameter.
+      const documentPathname = new URL(document.URL).pathname;
+      const languageCodeUriPrefixMatch = /^(\/[a-z]{2}(?:-[a-z]{2})?)\//.exec(documentPathname);
+      const languageCodeUriPrefix = languageCodeUriPrefixMatch ? languageCodeUriPrefixMatch[1] : '';
+      const documentDerivedState = documentPathname.substring(languageCodeUriPrefix.length);
       // Note that for the home page, there will be a mismatch because the home page points to “/discover”. So
       // ignore this check for the home page.
-      const documentPathname = new URL(document.URL).pathname;
       // Note that the homepage is prefixed with a language and/or language+region code for non-English. For example, “/ko” or “/zh-tw”.
-      const isHomePage = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?$/.test(documentPathname);
-      if (!stateParameter || !(isHomePage || documentPathname === stateParameter)) {
+      const isHomePage = documentDerivedState == '/';
+      if (!stateParameter || !(isHomePage || documentDerivedState === stateParameter)) {
         // Wait for the link element to change. Note that Crunchyroll might (or will) recreate the a element so we
         // are forced to do a document-level observation.
         await whenElementChangedAsync(document.body);
