@@ -14,7 +14,7 @@
 // ==/UserScript==
 
 if (document.URL.startsWith('https://www.crunchyroll.com/')) {
-	(async () => {
+  (async () => {
     while (true) {
       const loginLinkA = await binkiUserscriptPromiseRaceAbortSettle([async (signal) => {
         // This UI is visible when viewing an episode (/watch) or series (/series).
@@ -75,7 +75,7 @@ if (document.URL.startsWith('https://www.crunchyroll.com/')) {
       // There will be cross-site navigation now to sso.crunchyroll.com.
       break;
     }
-	})();
+  })();
   (async () => {
     const getProfileNameOptionElementsAsync = async (signal) => {
       await whenElementQuerySelectorAsync(document.body, '.erc-profiles-select', signal);
