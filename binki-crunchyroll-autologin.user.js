@@ -4,6 +4,7 @@
 // @homepageURL https://github.com/binki/binki-crunchyroll-autologin
 // @match https://www.crunchyroll.com/*
 // @match https://sso.crunchyroll.com/*
+// @require https://github.com/binki/binki-userscript-promise-race-abort-settle/raw/5079564a15095cc9c8b831048f2c04ae4548f9b4/binki-userscript-promise-race-abort-settle.js
 // @require https://github.com/binki/binki-userscript-when-element-changed-async/raw/88cf57674ab8fcaa0e86bdf5209342ec7780739a/binki-userscript-when-element-changed-async.js
 // @require https://github.com/binki/binki-userscript-when-element-query-selector-async/raw/0a9c204bdc304a9e82f1c31d090fdfdf7b554930/binki-userscript-when-element-query-selector-async.js
 // @require https://github.com/binki/binki-userscript-when-event-dispatched-async/raw/73f7ac014fef5e8d940dea4b37cb111146f79a17/binki-userscript-when-event-dispatched-async.js
@@ -13,25 +14,15 @@
 if (document.URL.startsWith('https://www.crunchyroll.com/')) {
 	(async () => {
     while (true) {
-      const loginLinkA = await (async () => {
-        const abortController = new AbortController();
-        const promises = [async (signal) => {
-          // This UI is visible when viewing an episode (/watch) or series (/series).
-          const anonymousUserMenu = await whenElementQuerySelectorAsync(document.body, '#user-menu-anonymous', signal);
-          return await whenElementQuerySelectorAsync(anonymousUserMenu, 'a[data-t=signin-link]', signal);
-        }, async (signal) => {
-          // This UI is visible on the homepage.
-          const header = await whenElementQuerySelectorAsync(document.body, 'header', signal);
-          return await whenElementQuerySelectorAsync(header, '.cr-login-button', signal);
-        }].map(f => f(abortController.signal));
-        const winningPromise = await Promise.race(promises);
-        abortController.abort();
-        try {
-          await Promise.all(promises);
-        } catch {
-        }
-        return await winningPromise;
-      })();
+      const loginLinkA = await binkiUserscriptPromiseRaceAbortSettle([async (signal) => {
+        // This UI is visible when viewing an episode (/watch) or series (/series).
+        const anonymousUserMenu = await whenElementQuerySelectorAsync(document.body, '#user-menu-anonymous', signal);
+        return await whenElementQuerySelectorAsync(anonymousUserMenu, 'a[data-t=signin-link]', signal);
+      }, async (signal) => {
+        // This UI is visible on the homepage.
+        const header = await whenElementQuerySelectorAsync(document.body, 'header', signal);
+        return await whenElementQuerySelectorAsync(header, '.cr-login-button', signal);
+      }]);
       // Wait for the page to become visible before fixing the login status. This way,
       // background tabs don’t all try to log in.
       while (document.visibilityState !== 'visible') {
