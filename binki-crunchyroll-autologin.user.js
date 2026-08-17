@@ -4,6 +4,8 @@
 // @homepageURL https://github.com/binki/binki-crunchyroll-autologin
 // @match https://www.crunchyroll.com/*
 // @match https://sso.crunchyroll.com/*
+// @grant GM.getValue
+// @grant GM.setValue
 // @require https://github.com/binki/binki-userscript-promise-race-abort-settle/raw/5079564a15095cc9c8b831048f2c04ae4548f9b4/binki-userscript-promise-race-abort-settle.js
 // @require https://github.com/binki/binki-userscript-when-element-changed-async/raw/88cf57674ab8fcaa0e86bdf5209342ec7780739a/binki-userscript-when-element-changed-async.js
 // @require https://github.com/binki/binki-userscript-when-element-query-selector-async/raw/0a9c204bdc304a9e82f1c31d090fdfdf7b554930/binki-userscript-when-element-query-selector-async.js
@@ -74,6 +76,53 @@ if (document.URL.startsWith('https://www.crunchyroll.com/')) {
       break;
     }
 	})();
+  (async () => {
+    const getProfileNameOptionElementsAsync = async (signal) => {
+      await whenElementQuerySelectorAsync(document.body, '.erc-profiles-select', signal);
+      return [...document.querySelectorAll('[data-t=profile-name]')].map(element => ({
+        button: element.closest('button'),
+        name: element.textContent,
+      }));
+    };
+    const profileNameKey = 'profileName';
+    // When the user switches profiles, the page is reloaded. So detecting if the profile options are displayed
+    // because the user just logged in or because the user selected to switch them in the menu is more challenging.
+    // I have not tried to see if there is something like cookie state to check. That could potentially avoid some
+    // complication at the risk of that changing without being noticeable. Instead, the strategy will be to
+    // check if the menu displays first or the user clicks on the switch profiles button first. The PromiseRaceAbortSettle()
+    // pattern provides for automatically cleaning up the path which loses.
+    await binkiUserscriptPromiseRaceAbortSettle([async signal => {
+      // Find the switch profile button.
+      const switchProfilesButton = await whenElementQuerySelectorAsync(document.body, 'button:has([data-t=switch-svg])', signal);
+      // Wait for the user to click it.
+      await whenEventDispatchedAsync(switchProfilesButton, 'click', undefined, {
+        signal,
+      });
+      console.log('The user is opening the profile selection screen.');
+      // By exiting, the other path is automatically cancelled.
+    }, async signal => {
+      const specifiedProfileName = await GM.getValue(profileNameKey);
+      if (specifiedProfileName) {
+        const profileNameOptions = await getProfileNameOptionElementsAsync(signal);
+        for (const profileNameOption of profileNameOptions) {
+          if (profileNameOption.name === specifiedProfileName) {
+            console.log(`Automatically choosing profile name ${profileNameOption.name}`);
+            profileNameOption.button.click();
+          }
+        }
+      }
+    }]);
+    // Whenever we see the profiles next, simply observe whatever selection the user makes and update the storage.
+    while (true) {
+      await binkiUserscriptPromiseRaceAbortSettle([...await getProfileNameOptionElementsAsync()].map(profileNameOption => async signal => {
+        await whenEventDispatchedAsync(profileNameOption.button, 'click', undefined, {
+          signal,
+        });
+        await GM.setValue(profileNameKey, profileNameOption.name);
+        console.log(`Set profile name to ${profileNameOption.name}`);
+      }));
+    }
+  })();
 }
 if (document.URL.startsWith('https://sso.crunchyroll.com/')) {
   (async () => {
