@@ -38,7 +38,7 @@ if (document.URL.startsWith('https://www.crunchyroll.com/')) {
           credentials: 'include',
           headers: {
               'Content-Type': 'application/x-www-form-urlencoded',
-              'Authorization': 'Basic bm9haWhkZXZtXzZpeWcwYThsMHE6',
+              'Authorization': 'Basic Y3Jfd2ViOg==',
           },
           body: `device_id=${encodeURIComponent(device_id)}&device_type=Firefox%20on%20Windows&grant_type=etp_rt_cookie`,
           method: "POST",
